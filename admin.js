@@ -4,57 +4,108 @@
   const $ = id => document.getElementById(id);
   const authPanel = $('authPanel'), dashboard = $('dashboard');
   const authMessage = $('authMessage'), recordsBody = $('recordsBody');
+  const PROFILE_KEYS = ['exploradora','tejedora','arquitecta','observadora'];
   const QUESTIONS = [
-    {title:'Cuando pensás en este año, ¿qué escena vuelve primero?', options:{exploradora:'Una propuesta que tomó un rumbo inesperado y nos sorprendió.',tejedora:'Un momento en el que el grupo se encontró de verdad.',arquitecta:'Una idea que pudimos transformar en un proyecto valioso.',observadora:'Un pequeño avance que reveló un gran recorrido.'}},
-    {title:'¿En qué sentís que creció más tu práctica?',options:{observadora:'En mirar y escuchar más profundamente a las infancias.',arquitecta:'En diseñar experiencias con mayor intencionalidad.',exploradora:'En animarme a cambiar lo previsto.',tejedora:'En construir vínculos y acuerdos.'}},
-    {title:'Frente a una situación compleja, ¿qué recurso te ayudó más?',options:{tejedora:'Conversar y construir respuestas con otras personas.',observadora:'Observar antes de intervenir.',exploradora:'Ensayar otra manera de hacer las cosas.',arquitecta:'Reorganizar tiempos, espacios o propuestas.'}},
-    {title:'¿Qué aprendiste de aquello que no salió como esperabas?',options:{exploradora:'Que cambiar de camino también enseña.',observadora:'Que es importante leer el proceso y no solo el resultado.',arquitecta:'Que planificar también implica revisar.',tejedora:'Que pedir ayuda puede abrir posibilidades.'}},
-    {title:'¿Qué aporte reconocés en tu manera de estar en el equipo?',options:{tejedora:'Generar escucha, confianza y encuentro.',arquitecta:'Organizar ideas y hacerlas posibles.',observadora:'Aportar una mirada reflexiva sobre lo cotidiano.',exploradora:'Invitar a ensayar nuevas posibilidades.'}},
-    {title:'¿Qué condición institucional favoreció más tu trabajo?',options:{arquitecta:'Contar con acuerdos claros y tiempos para planificar.',tejedora:'Sentirme acompañado/a por compañeros/as y referentes.',exploradora:'Tener margen para proponer y experimentar.',observadora:'Disponer de espacios para observar y reflexionar.'}},
-    {title:'Si pudieras llevar una intención al próximo año, ¿cuál sería?',options:{exploradora:'Explorar nuevas preguntas y formatos.',tejedora:'Profundizar la colaboración y el cuidado mutuo.',observadora:'Documentar mejor los procesos de aprendizaje.',arquitecta:'Afinar la planificación y la evaluación.'}},
-    {title:'¿Qué necesitás para que esa intención pueda crecer?',options:{observadora:'Tiempo para detenerme y leer lo que sucede.',tejedora:'Más espacios de intercambio genuino.',arquitecta:'Organización, recursos y prioridades compartidas.',exploradora:'Confianza para intentar y equivocarme.'}}
+    {title:'Cuando pensás en este año, ¿qué escena vuelve primero?', reflection:'Contá esa escena: ¿qué pasó y por qué fue significativa?', options:{exploradora:'Una propuesta que tomó un rumbo inesperado y nos sorprendió.',tejedora:'Un momento en el que el grupo se encontró de verdad.',arquitecta:'Una idea que pudimos transformar en un proyecto valioso.',observadora:'Un pequeño avance que reveló un gran recorrido.'}},
+    {title:'¿En qué sentís que creció más tu práctica?', reflection:'¿Qué decisión pedagógica tuya refleja ese crecimiento?', options:{observadora:'En mirar y escuchar más profundamente a las infancias.',arquitecta:'En diseñar experiencias con mayor intencionalidad.',exploradora:'En animarme a cambiar lo previsto.',tejedora:'En construir vínculos y acuerdos.'}},
+    {title:'Frente a una situación compleja, ¿qué recurso te ayudó más?', reflection:'¿Qué desafío persiste y merece ser pensado colectivamente?', options:{tejedora:'Conversar y construir respuestas con otras personas.',observadora:'Observar antes de intervenir.',exploradora:'Ensayar otra manera de hacer las cosas.',arquitecta:'Reorganizar tiempos, espacios o propuestas.'}},
+    {title:'¿Qué aprendiste de aquello que no salió como esperabas?', reflection:'¿Qué pregunta te llevás abierta para seguir investigando en la práctica?', options:{exploradora:'Que cambiar de camino también enseña.',observadora:'Que es importante leer el proceso y no solo el resultado.',arquitecta:'Que planificar también implica revisar.',tejedora:'Que pedir ayuda puede abrir posibilidades.'}},
+    {title:'¿Qué aporte reconocés en tu manera de estar en el equipo?', reflection:'Reconocé un gesto concreto de alguien del equipo que te haya acompañado este año.', options:{tejedora:'Generar escucha, confianza y encuentro.',arquitecta:'Organizar ideas y hacerlas posibles.',observadora:'Aportar una mirada reflexiva sobre lo cotidiano.',exploradora:'Invitar a ensayar nuevas posibilidades.'}},
+    {title:'¿Qué condición institucional favoreció más tu trabajo?', reflection:'¿Qué aspecto del trabajo institucional sería importante revisar o fortalecer?', options:{arquitecta:'Contar con acuerdos claros y tiempos para planificar.',tejedora:'Sentirme acompañado/a por compañeros/as y referentes.',exploradora:'Tener margen para proponer y experimentar.',observadora:'Disponer de espacios para observar y reflexionar.'}},
+    {title:'Si pudieras llevar una intención al próximo año, ¿cuál sería?', reflection:'Escribí un deseo pedagógico concreto para 2027.', options:{exploradora:'Explorar nuevas preguntas y formatos.',tejedora:'Profundizar la colaboración y el cuidado mutuo.',observadora:'Documentar mejor los procesos de aprendizaje.',arquitecta:'Afinar la planificación y la evaluación.'}},
+    {title:'¿Qué necesitás para que esa intención pueda crecer?', reflection:'¿Qué apoyo concreto te gustaría pedir al equipo directivo?', options:{observadora:'Tiempo para detenerme y leer lo que sucede.',tejedora:'Más espacios de intercambio genuino.',arquitecta:'Organización, recursos y prioridades compartidas.',exploradora:'Confianza para intentar y equivocarme.'}}
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
-  const count = d => Array.isArray(d?.choices) ? d.choices.filter(Boolean).length : 0;
+  const norm = value => String(value || '').replace(/^\uFEFF/,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+  const choicesOf = d => Array.from({length:8},(_,i)=>Array.isArray(d?.choices)?d.choices[i]||null:null);
+  const count = d => choicesOf(d).filter(v => PROFILE_KEYS.includes(v)).length;
   const statusOf = d => count(d) === 8 ? 'completo' : count(d) > 0 ? 'en-curso' : 'sin-elecciones';
-  const statusLabel = s => ({completo:'Completó', 'en-curso':'En curso','sin-elecciones':'Sin elecciones','sin-registro':'Sin registro',revisar:'Revisar coincidencia'})[s] || s;
-  let auth, db, records = [], roster = [], ready = false;
-  function showMessage(text, error=false) { $('recordsMessage').textContent=text; $('recordsMessage').classList.toggle('error',error); }
+  const statusLabel = s => ({completo:'Completó','en-curso':'En curso','sin-elecciones':'Sin elecciones','sin-registro':'Sin registro',revisar:'Revisar coincidencia'})[s] || s;
+  let auth, db, records = [], roster = [];
+  function showMessage(message, error=false) {
+    $('recordsMessage').textContent=message;
+    $('recordsMessage').classList.toggle('error',error);
+  }
   function setLoggedOut(message) {
     authPanel.hidden=false; dashboard.hidden=true;
     authMessage.textContent=message;
   }
-  function csvCell(v) { const s=String(v ?? ''); return '"' + s.replace(/"/g,'""') + '"'; }
+  function dateLabel(value) {
+    if(!value)return '—';
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?String(value):date.toLocaleString('es-AR');
+  }
+  function csvCell(value) {
+    const s=String(value ?? '');
+    return '"' + s.replace(/"/g,'""') + '"';
+  }
   function downloadCSV() {
     const rows=[['Nombre','Correo','Sala o rol','Estado','Elecciones respondidas','Preguntas pendientes','Última actualización','UID']];
-    filteredRows().forEach(r=>{
-      const d=r.draft||{}, missing=(d.choices||Array(8).fill(null)).map((v,i)=>v?null:i+1).filter(Boolean).join('; ');
-      rows.push([r.name,r.email,r.room,statusLabel(r.status),count(d)+'/8',missing,r.updatedAt,r.id]);
+    buildRows().forEach(r=>{
+      const missing=choicesOf(r.draft).map((v,i)=>PROFILE_KEYS.includes(v)?null:i+1).filter(Boolean).join('; ');
+      rows.push([r.name,r.email,r.room,statusLabel(r.status),count(r.draft)+'/8',missing,r.updatedAt,r.id.startsWith('roster-')?'':r.id]);
     });
     const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    const a=document.createElement('a'); a.href=url; a.download='seguimiento-checkout-docente-2026.csv'; a.click(); URL.revokeObjectURL(url);
+    const a=document.createElement('a');
+    a.href=url; a.download='seguimiento-checkout-docente-2026.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function parseCSV(text) {
-    const out=[]; let row=[], cell='', quoted=false;
-    for(let i=0;i<text.length;i++){const ch=text[i]; if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===','||ch===';'){row.push(cell);cell='';}else if(ch==='\n'){row.push(cell);out.push(row);row=[];cell='';}else if(ch!=='\r')cell+=ch;}
-    if(cell.length||row.length){row.push(cell);out.push(row);}
-    if(!out.length)return [];
-    const headers=out.shift().map(norm);
+  function parseCSV(source) {
+    const input=String(source||'').replace(/^\uFEFF/,'');
+    const rows=[]; let row=[], cell='', quoted=false;
+    for(let i=0;i<input.length;i++){
+      const ch=input[i];
+      if(quoted){
+        if(ch==='"'&&input[i+1]==='"'){cell+='"';i++;}
+        else if(ch==='"')quoted=false;
+        else cell+=ch;
+      } else if(ch==='"') quoted=true;
+      else if(ch===','||ch===';'){row.push(cell);cell='';}
+      else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+      else if(ch!=='\r')cell+=ch;
+    }
+    if(cell.length||row.length){row.push(cell);rows.push(row);}
+    if(!rows.length)return [];
+    const headers=rows.shift().map(norm);
     const idx=(...keys)=>headers.findIndex(h=>keys.includes(h));
     const ni=idx('nombre','name'), ei=idx('email','correo','e-mail'), ri=idx('sala','rol','sala / rol');
     if(ni<0)throw new Error('El CSV debe incluir una columna «nombre».');
-    return out.filter(r=>r.some(Boolean)).map(r=>({name:r[ni]||'',email:ei>=0?r[ei]||'':'',room:ri>=0?r[ri]||'':''}));
+    return rows.filter(r=>r.some(v=>String(v||'').trim())).map(r=>({
+      name:String(r[ni]||'').trim(),
+      email:ei>=0?String(r[ei]||'').trim():'',
+      room:ri>=0?String(r[ri]||'').trim():''
+    })).filter(p=>p.name);
   }
   function buildRows() {
     const used=new Set(), output=[];
     roster.forEach(person=>{
-      let match=-1;
-      if(person.email)match=records.findIndex((r,i)=>!used.has(i)&&r.email&&norm(r.email)===norm(person.email));
-      if(match<0)match=records.findIndex((r,i)=>!used.has(i)&&norm(r.name)===norm(person.name)&&(!person.room||!r.room||norm(r.room)===norm(person.room)));
-      if(match>=0){used.add(match);output.push({...records[match],rosterName:person.name,rosterEmail:person.email||records[match].email,rosterRoom:person.room||records[match].room});}
-      else output.push({id:'roster-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'sin-registro'});
+      let matches=[];
+      if(person.email) {
+        matches=records.map((r,i)=>({r,i})).filter(x=>!used.has(x.i)&&x.r.email&&norm(x.r.email)===norm(person.email));
+      }
+      if(matches.length===1) {
+        const {r,i}=matches[0]; used.add(i);
+        output.push({...r,name:r.name||person.name,email:r.email||person.email,room:r.room||person.room});
+        return;
+      }
+      if(matches.length>1) {
+        output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay más de un registro con ese correo.'});
+        return;
+      }
+      matches=records.map((r,i)=>({r,i})).filter(x=>{
+        if(used.has(x.i)||norm(x.r.name)!==norm(person.name))return false;
+        return !person.room||!x.r.room||norm(x.r.room)===norm(person.room);
+      });
+      if(matches.length===1) {
+        const {r,i}=matches[0]; used.add(i);
+        output.push({...r,name:r.name||person.name,email:r.email||person.email,room:r.room||person.room});
+      } else if(matches.length>1) {
+        output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay varios borradores compatibles por nombre y sala. Revisá los registros sin asignar.'});
+      } else {
+        output.push({id:'roster-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'sin-registro'});
+      }
     });
     records.forEach((r,i)=>{if(!used.has(i))output.push(r);});
     return output;
@@ -62,57 +113,90 @@
   function filteredRows() {
     const query=norm($('searchInput').value), filter=$('statusFilter').value;
     return buildRows().filter(r=>{
-      const status=r.status==='revisar'?'revisar':r.status;
-      const matchesFilter=filter==='todos'||status===filter;
+      const matchesFilter=filter==='todos'||r.status===filter;
       const matchesText=!query||[r.name,r.email,r.room].some(v=>norm(v).includes(query));
       return matchesFilter&&matchesText;
     });
   }
   function render() {
-    const rows=buildRows(), complete=records.filter(r=>r.status==='completo').length, progress=records.filter(r=>r.status==='en-curso').length, empty=records.filter(r=>r.status==='sin-elecciones').length;
+    const rows=buildRows();
+    const complete=records.filter(r=>r.status==='completo').length;
+    const progress=records.filter(r=>r.status==='en-curso').length;
+    const empty=records.filter(r=>r.status==='sin-elecciones').length;
     const missing=rows.filter(r=>r.status==='sin-registro').length;
-    $('statTotal').textContent=records.length; $('statComplete').textContent=complete; $('statProgress').textContent=progress; $('statEmpty').textContent=empty;
+    $('statTotal').textContent=records.length;
+    $('statComplete').textContent=complete;
+    $('statProgress').textContent=progress;
+    $('statEmpty').textContent=empty;
     $('statMissing').textContent=roster.length?missing:'—';
     $('statMissingNote').textContent=roster.length?'De la nómina cargada':'Cargá la nómina para identificarlo';
-    $('exportButton').disabled=!records.length;
+    $('exportButton').disabled=!records.length&&!roster.length;
     $('lastRefresh').textContent='Última consulta: '+new Date().toLocaleString('es-AR');
     recordsBody.innerHTML='';
     const visible=filteredRows();
-    if(!visible.length){recordsBody.innerHTML='<tr><td colspan="7" class="empty">No hay registros para este filtro.</td></tr>';return;}
-    visible.forEach((r,i)=>{
+    if(!visible.length){
+      recordsBody.innerHTML='<tr><td colspan="7" class="empty">No hay registros para este filtro.</td></tr>';
+      return;
+    }
+    visible.forEach(r=>{
       const d=r.draft||{}, n=count(d), state=r.status, tr=document.createElement('tr');
-      const missing=(d.choices||Array(8).fill(null)).map((v,j)=>v?null:j+1).filter(Boolean);
-      tr.innerHTML='<td><strong>'+esc(r.name||'Sin nombre')+'</strong></td><td>'+esc(r.email||'—')+'</td><td>'+esc(r.room||'—')+'</td><td><span class="status '+esc(state)+'">'+esc(statusLabel(state))+'</span></td><td>'+n+'/8</td><td>'+esc(r.updatedAt?new Date(r.updatedAt).toLocaleString('es-AR'):'—')+'</td><td><button class="detail-button" type="button" aria-expanded="false">Ver detalle</button></td>';
+      const missing=choicesOf(d).map((v,j)=>PROFILE_KEYS.includes(v)?null:j+1).filter(Boolean);
+      tr.innerHTML='<td><strong>'+esc(r.name||'Sin nombre')+'</strong></td>'+
+        '<td>'+esc(r.email||'—')+'</td><td>'+esc(r.room||'—')+'</td>'+
+        '<td><span class="status '+esc(state)+'">'+esc(statusLabel(state))+'</span></td>'+
+        '<td>'+n+'/8</td><td>'+esc(dateLabel(r.updatedAt))+'</td>'+
+        '<td><button class="detail-button" type="button" aria-expanded="false">Ver detalle</button></td>';
       const detail=document.createElement('tr'); detail.className='detail-row'; detail.hidden=true;
       const cell=document.createElement('td'); cell.colSpan=7;
-      if(!d){cell.innerHTML='<p>Esta persona no tiene un borrador guardado en Firebase.</p>'; }
-      else {
+      if(!d.choices) {
+        cell.innerHTML='<p>'+esc(r.reviewNote||'Esta persona no tiene un borrador guardado en Firebase.')+'</p>';
+      } else {
         const answers=QUESTIONS.map((q,j)=>{
-          const key=d.choices?.[j], answer=key?q.options[key]||('Opción guardada: '+key):'Sin responder';
+          const key=choicesOf(d)[j];
+          const answer=PROFILE_KEYS.includes(key)?q.options[key]||('Opción guardada: '+key):'Sin responder';
           const reflection=String(d.reflections?.[j]||'').trim();
-          return '<article class="answer"><p class="answer-number">Pregunta '+(j+1)+' · '+esc(q.title)+'</p><p><strong>Elección:</strong> '+esc(answer)+'</p><p><strong>Reflexión:</strong> '+(reflection?esc(reflection):'<span class="muted">Sin respuesta escrita (opcional)</span>')+'</p></article>';
+          return '<article class="answer"><p class="answer-number">Pregunta '+(j+1)+' · '+esc(q.title)+'</p>'+
+            '<p><strong>Elección:</strong> '+esc(answer)+'</p>'+
+            '<p class="muted"><strong>Disparador de reflexión:</strong> '+esc(q.reflection)+'</p>'+
+            '<p><strong>Reflexión:</strong> '+(reflection?esc(reflection):'<span class="muted">Sin respuesta escrita (opcional)</span>')+'</p></article>';
         }).join('');
-        cell.innerHTML='<div class="detail-head"><strong>Detalle de la bitácora</strong><span>'+n+'/8 elecciones</span></div><p class="missing">'+(missing.length?'Preguntas sin responder: '+missing.join(', '):'Las ocho elecciones están respondidas.')+'</p><div class="answers">'+answers+'</div>';
+        cell.innerHTML='<div class="detail-head"><strong>Detalle de la bitácora</strong><span>'+n+'/8 elecciones</span></div>'+
+          '<p class="missing">'+(missing.length?'Preguntas sin responder: '+missing.join(', '):'Las ocho elecciones están respondidas.')+'</p>'+
+          '<div class="answers">'+answers+'</div>';
       }
       detail.appendChild(cell);
-      tr.querySelector('button').addEventListener('click',e=>{detail.hidden=!detail.hidden;e.currentTarget.textContent=detail.hidden?'Ver detalle':'Ocultar detalle';e.currentTarget.setAttribute('aria-expanded',String(!detail.hidden));});
+      tr.querySelector('button').addEventListener('click',e=>{
+        detail.hidden=!detail.hidden;
+        e.currentTarget.textContent=detail.hidden?'Ver detalle':'Ocultar detalle';
+        e.currentTarget.setAttribute('aria-expanded',String(!detail.hidden));
+      });
       recordsBody.append(tr,detail);
     });
-    if(roster.length){const unmatched=rows.filter(r=>r.status==='sin-registro');$('rosterMessage').textContent=unmatched.length+' persona(s) de la nómina todavía no tienen un borrador guardado.';} 
+    if(roster.length) {
+      $('rosterMessage').textContent=missing+' persona(s) de la nómina no tienen un borrador asociado. Los casos ambiguos quedan marcados para revisión.';
+    }
   }
   async function loadRecords() {
     if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)return;
     showMessage('Consultando borradores privados en Firebase…');
+    $('refreshButton').disabled=true;
     try {
       const snap=await db.collection('borradores_docentes_2026').get();
       records=snap.docs.map(doc=>{
         const data=doc.data()||{}, d=data.draft||{};
-        return {id:doc.id,draft:d,name:d.name||data.name||'',email:d.email||data.email||'',room:d.room||data.room||'',updatedAt:data.updatedAt||data.updatedAt||'',status:statusOf(d)};
+        return {
+          id:doc.id,draft:d,
+          name:d.name||data.name||'',
+          email:data.email||d.email||'',
+          room:d.room||data.room||'',
+          updatedAt:data.updatedAt||d.updatedAt||'',
+          status:statusOf(d)
+        };
       });
-      ready=true; showMessage(records.length+' registro(s) consultados.'); render();
+      showMessage(records.length+' registro(s) consultados.'); render();
     } catch(e) {
       showMessage('No se pudieron leer los borradores ('+(e.code||e.message)+'). Verificá las reglas de Firestore para la cuenta administradora.',true);
-    }
+    } finally { $('refreshButton').disabled=false; }
   }
   function init() {
     const cfg=window.CHECKOUT_FIREBASE_CONFIG||{};
@@ -131,13 +215,21 @@
     $('statusFilter').addEventListener('change',render);
     $('rosterFile').addEventListener('change',async e=>{
       const file=e.target.files?.[0]; if(!file)return;
-      try{roster=parseCSV(await file.text());$('rosterMessage').textContent='Nómina cargada: '+roster.length+' persona(s).';render();}
-      catch(err){$('rosterMessage').textContent=err.message;}
+      try {
+        roster=parseCSV(await file.text());
+        $('rosterMessage').textContent='Nómina cargada: '+roster.length+' persona(s).';
+        render();
+      } catch(err) {$('rosterMessage').textContent=err.message;}
     });
     auth.onAuthStateChanged(async user=>{
       if(!user){setLoggedOut('Sesión cerrada. Ingresá para continuar.');return;}
-      if(user.email!==ADMIN_EMAIL){await auth.signOut();setLoggedOut('Esta cuenta no está autorizada. Ingresá con '+ADMIN_EMAIL+'.');return;}
-      authPanel.hidden=true;dashboard.hidden=false;$('adminEmail').textContent=user.email;
+      if(user.email!==ADMIN_EMAIL||!user.emailVerified){
+        await auth.signOut();
+        setLoggedOut('Esta cuenta no está autorizada o no tiene el correo verificado. Ingresá con '+ADMIN_EMAIL+'.');
+        return;
+      }
+      authPanel.hidden=true; dashboard.hidden=false;
+      $('adminEmail').textContent=user.email;
       await loadRecords();
     });
   }
