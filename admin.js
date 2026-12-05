@@ -20,8 +20,8 @@
   const choicesOf = d => Array.from({length:8},(_,i)=>Array.isArray(d?.choices)?d.choices[i]||null:null);
   const count = d => choicesOf(d).filter(v => PROFILE_KEYS.includes(v)).length;
   const statusOf = d => count(d) === 8 ? 'completo' : count(d) > 0 ? 'en-curso' : 'sin-elecciones';
-  const statusLabel = s => ({completo:'Completó','en-curso':'En curso','sin-elecciones':'Sin elecciones','sin-registro':'Sin registro',revisar:'Revisar coincidencia'})[s] || s;
-  let auth, db, records = [], roster = [];
+  const statusLabel = s => ({completo:'Completó','en-curso':'En curso','sin-elecciones':'Sin elecciones','sin-borrador':'Cuenta sin borrador','sin-registro':'Sin registro',revisar:'Revisar coincidencia'})[s] || s;
+  let auth, db, records = [], roster = [], authUsers = new Map();
   function showMessage(message, error=false) {
     $('recordsMessage').textContent=message;
     $('recordsMessage').classList.toggle('error',error);
@@ -43,7 +43,7 @@
     const rows=[['Nombre','Correo','Sala o rol','Estado','Elecciones respondidas','Preguntas pendientes','Última actualización','UID']];
     buildRows().forEach(r=>{
       const missing=choicesOf(r.draft).map((v,i)=>PROFILE_KEYS.includes(v)?null:i+1).filter(Boolean).join('; ');
-      rows.push([r.name,r.email,r.room,statusLabel(r.status),count(r.draft)+'/8',missing,r.updatedAt,r.id.startsWith('roster-')?'':r.id]);
+      rows.push([r.name,r.email,r.room,statusLabel(r.status),count(r.draft)+'/8',missing,r.updatedAt,r.uid|| (r.id.startsWith('roster-')||r.id.startsWith('review-')?'':r.id.replace(/^auth-/,''))]);
     });
     const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -52,7 +52,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function parseCSV(source) {
+  function parseDelimitedRows(source) {
     const input=String(source||'').replace(/^\uFEFF/,'');
     const rows=[]; let row=[], cell='', quoted=false;
     for(let i=0;i<input.length;i++){
@@ -67,6 +67,10 @@
       else if(ch!=='\r')cell+=ch;
     }
     if(cell.length||row.length){row.push(cell);rows.push(row);}
+    return rows;
+  }
+  function parseCSV(source) {
+    const rows=parseDelimitedRows(source);
     if(!rows.length)return [];
     const headers=rows.shift().map(norm);
     const idx=(...keys)=>headers.findIndex(h=>keys.includes(h));
@@ -78,12 +82,50 @@
       room:ri>=0?String(r[ri]||'').trim():''
     })).filter(p=>p.name);
   }
+  function parseAuthExport(source, filename) {
+    const input=String(source||'').replace(/^\uFEFF/,'').trim();
+    if(!input)throw new Error('El archivo está vacío.');
+    if(String(filename||'').toLowerCase().endsWith('.json')||input.startsWith('{')){
+      const data=JSON.parse(input);
+      const users=Array.isArray(data.users)?data.users:(Array.isArray(data)?data:[]);
+      return users.map(u=>{
+        const providers=Array.isArray(u.providerUserInfo)?u.providerUserInfo:[];
+        const google=providers.find(p=>p.providerId==='google.com')||{};
+        return {
+          uid:String(u.localId||u.uid||'').trim(),
+          email:String(u.email||google.email||'').trim(),
+          name:String(u.displayName||google.displayName||'').trim()
+        };
+      }).filter(u=>u.uid);
+    }
+    const rows=parseDelimitedRows(input).filter(r=>r.some(v=>String(v||'').trim()));
+    if(!rows.length)throw new Error('No se encontraron usuarios en el CSV.');
+    const first=rows[0].map(norm);
+    const hasHeader=first.some(v=>['uid','localid','local id','user id','id'].includes(v));
+    let uidIndex=0,emailIndex=1,nameIndex=5, start=0;
+    if(hasHeader){
+      uidIndex=first.findIndex(v=>['uid','localid','local id','user id','id'].includes(v));
+      emailIndex=first.findIndex(v=>['email','correo','e-mail'].includes(v));
+      nameIndex=first.findIndex(v=>['name','nombre','displayname','display name'].includes(v));
+      start=1;
+    }
+    if(uidIndex<0||emailIndex<0)throw new Error('No pude identificar las columnas UID y correo del archivo.');
+    return rows.slice(start).map(r=>({
+      uid:String(r[uidIndex]||'').trim(),
+      email:String(r[emailIndex]||r[8]||'').trim(),
+      name:String((nameIndex>=0?r[nameIndex]:'')||r[9]||'').trim()
+    })).filter(u=>u.uid);
+  }
   function buildRows() {
-    const used=new Set(), output=[];
+    const linkedRecords=records.map(r=>{
+      const account=authUsers.get(r.id);
+      return {...r,name:r.name||account?.name||'',email:account?.email||r.email||''};
+    });
+    const used=new Set(), usedAuth=new Set(), output=[];
     roster.forEach(person=>{
       let matches=[];
       if(person.email) {
-        matches=records.map((r,i)=>({r,i})).filter(x=>!used.has(x.i)&&x.r.email&&norm(x.r.email)===norm(person.email));
+        matches=linkedRecords.map((r,i)=>({r,i})).filter(x=>!used.has(x.i)&&x.r.email&&norm(x.r.email)===norm(person.email));
       }
       if(matches.length===1) {
         const {r,i}=matches[0]; used.add(i);
@@ -94,7 +136,7 @@
         output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay más de un registro con ese correo.'});
         return;
       }
-      matches=records.map((r,i)=>({r,i})).filter(x=>{
+      matches=linkedRecords.map((r,i)=>({r,i})).filter(x=>{
         if(used.has(x.i)||norm(x.r.name)!==norm(person.name))return false;
         if(person.email&&x.r.email)return false;
         return !person.room||!x.r.room||norm(x.r.room)===norm(person.room);
@@ -102,13 +144,33 @@
       if(matches.length===1) {
         const {r,i}=matches[0]; used.add(i);
         output.push({...r,name:r.name||person.name,email:r.email||person.email,room:r.room||person.room});
-      } else if(matches.length>1) {
-        output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay varios borradores compatibles por nombre y sala. Revisá los registros sin asignar.'});
-      } else {
-        output.push({id:'roster-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'sin-registro'});
+        return;
       }
+      if(matches.length>1) {
+        output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay varios borradores compatibles por nombre y sala. Revisá los registros sin asignar.'});
+        return;
+      }
+      if(person.email) {
+        const authMatches=Array.from(authUsers.entries()).filter(([uid,account])=>
+          !linkedRecords.some(r=>r.id===uid)&&!usedAuth.has(uid)&&norm(account.email)===norm(person.email)
+        );
+        if(authMatches.length===1) {
+          const [uid,account]=authMatches[0]; usedAuth.add(uid);
+          output.push({id:'auth-'+uid,uid,name:person.name||account.name,email:account.email||person.email,room:person.room||'',draft:null,updatedAt:'',status:'sin-borrador',reviewNote:'La cuenta existe en Firebase Authentication, pero no hay un borrador guardado en Firestore.'});
+          return;
+        }
+        if(authMatches.length>1) {
+          output.push({id:'review-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'revisar',reviewNote:'Hay varias cuentas de Authentication con ese correo. Revisá la exportación.'});
+          return;
+        }
+      }
+      output.push({id:'roster-'+output.length,name:person.name,email:person.email,room:person.room,draft:null,updatedAt:'',status:'sin-registro'});
     });
-    records.forEach((r,i)=>{if(!used.has(i))output.push(r);});
+    linkedRecords.forEach((r,i)=>{if(!used.has(i))output.push(r);});
+    authUsers.forEach((account,uid)=>{
+      if(linkedRecords.some(r=>r.id===uid)||usedAuth.has(uid))return;
+      output.push({id:'auth-'+uid,uid,name:account.name||'Cuenta de Authentication',email:account.email||'',room:'',draft:null,updatedAt:'',status:'sin-borrador',reviewNote:'La cuenta existe en Firebase Authentication, pero no hay un borrador guardado en Firestore.'});
+    });
     return output;
   }
   function filteredRows() {
@@ -131,7 +193,7 @@
     $('statEmpty').textContent=empty;
     $('statMissing').textContent=roster.length?missing:'—';
     $('statMissingNote').textContent=roster.length?'De la nómina cargada':'Cargá la nómina para identificarlo';
-    $('exportButton').disabled=!records.length&&!roster.length;
+    $('exportButton').disabled=!records.length&&!roster.length&&!authUsers.size;
     $('lastRefresh').textContent='Última consulta: '+new Date().toLocaleString('es-AR');
     recordsBody.innerHTML='';
     const visible=filteredRows();
@@ -174,7 +236,8 @@
       recordsBody.append(tr,detail);
     });
     if(roster.length) {
-      $('rosterMessage').textContent=missing+' persona(s) de la nómina no tienen un borrador asociado. Los casos ambiguos quedan marcados para revisión.';
+      const withoutDraft=rows.filter(r=>r.status==='sin-borrador').length;
+      $('rosterMessage').textContent=missing+' persona(s) de la nómina no tienen cuenta o borrador verificable; '+withoutDraft+' tienen cuenta de Authentication, pero no borrador guardado. Los casos ambiguos quedan marcados para revisión.';
     }
   }
   async function loadRecords() {
@@ -185,10 +248,11 @@
       const snap=await db.collection('borradores_docentes_2026').get();
       records=snap.docs.map(doc=>{
         const data=doc.data()||{}, d=data.draft||{};
+        const account=authUsers.get(doc.id);
         return {
           id:doc.id,draft:d,
-          name:d.name||data.name||'',
-          email:data.email||d.email||'',
+          name:d.name||data.name||account?.name||'',
+          email:account?.email||data.email||d.email||'',
           room:d.room||data.room||'',
           updatedAt:data.updatedAt||d.updatedAt||'',
           status:statusOf(d)
@@ -214,6 +278,29 @@
     $('logoutButton').addEventListener('click',()=>auth.signOut());
     $('searchInput').addEventListener('input',render);
     $('statusFilter').addEventListener('change',render);
+    $('authFile').addEventListener('change',async e=>{
+      const file=e.target.files?.[0]; if(!file)return;
+      try {
+        const imported=parseAuthExport(await file.text(),file.name);
+        const next=new Map();
+        imported.forEach(user=>{if(user.uid)next.set(user.uid,{email:user.email,name:user.name});});
+        authUsers=next;
+        const linked=records.filter(r=>authUsers.has(r.id)).length;
+        const without=Array.from(authUsers.keys()).filter(uid=>!records.some(r=>r.id===uid)).length;
+        $('authImportMessage').textContent='Exportación leída: '+authUsers.size+' cuenta(s). Coincidencias con borradores: '+linked+'. Cuentas sin borrador guardado: '+without+'. El archivo no se envió ni se guardó.';
+        $('clearAuthButton').disabled=false;
+        render();
+      } catch(err) {
+        $('authImportMessage').textContent='No se pudo leer la exportación: '+err.message;
+      }
+    });
+    $('clearAuthButton').addEventListener('click',()=>{
+      authUsers=new Map();
+      $('authFile').value='';
+      $('authImportMessage').textContent='Cruce quitado. La exportación ya no está en memoria en esta página.';
+      $('clearAuthButton').disabled=true;
+      render();
+    });
     $('rosterFile').addEventListener('change',async e=>{
       const file=e.target.files?.[0]; if(!file)return;
       try {
