@@ -95,7 +95,7 @@
         return;
       }
       matches=records.map((r,i)=>({r,i})).filter(x=>{
-        if(used.has(x.i)||norm(x.r.name)!==norm(person.name))return false;
+        if(used.has(x.i)||norm(x.r.name)!==norm(person.name))return false;\n        if(person.email&&x.r.email)return false;
         return !person.room||!x.r.room||norm(x.r.room)===norm(person.room);
       });
       if(matches.length===1) {
