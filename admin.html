@@ -65,6 +65,21 @@
         <p id="rosterMessage" class="message" role="status">Sin nómina cargada: podemos ver quién guardó un borrador, pero no saber quién nunca comenzó.</p>
       </section>
 
+
+      <section class="panel roster-panel auth-import-panel">
+        <div>
+          <p class="eyebrow">Identificación de cuentas</p>
+          <h2>Cruzar con Firebase Authentication</h2>
+          <p class="muted">Cargá la exportación de usuarios de Firebase (.csv o .json). El panel usa el UID para asociar cada correo con su borrador. El archivo se lee únicamente en este navegador: no se envía a Firebase ni se guarda.</p>
+          <p class="muted small">La exportación puede incluir hashes y sales de contraseñas. El panel no los usa: solo lee UID, correo y nombre. No compartas el archivo ni lo envíes por correo; al terminar, quitá el cruce y borrá la exportación.</p>
+        </div>
+        <div class="import-actions">
+          <label class="file-button">Cargar exportación<input id="authFile" type="file" accept=".csv,.json,text/csv,application/json"></label>
+          <button id="clearAuthButton" class="button quiet" type="button" disabled>Quitar cruce</button>
+        </div>
+        <p id="authImportMessage" class="message" role="status">Todavía no se cargó una exportación de Authentication.</p>
+      </section>
+
       <section class="panel records-panel">
         <div class="records-heading">
           <div>
@@ -80,6 +95,7 @@
               <option value="completo">Completaron</option>
               <option value="en-curso">En curso</option>
               <option value="sin-elecciones">Sin elecciones</option>
+              <option value="sin-borrador">Cuenta sin borrador</option>
               <option value="sin-registro">Sin registro</option>
               <option value="revisar">Revisar coincidencia</option>
             </select>
