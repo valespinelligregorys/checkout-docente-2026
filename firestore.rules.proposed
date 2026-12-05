@@ -7,16 +7,19 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
-    // Las docentes conservan lectura y escritura únicamente sobre su propio borrador.
+    // Cada docente conserva lectura y escritura únicamente sobre su propio borrador.
     // La cuenta administradora puede leer todos los borradores para el seguimiento.
     match /borradores_docentes_2026/{uid} {
       allow get, list: if request.auth != null
         && (request.auth.uid == uid || isAdmin());
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['draft', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['draft', 'updatedAt', 'email'])
         && request.resource.data.draft is map
-        && request.resource.data.updatedAt is string;
+        && request.resource.data.updatedAt is string
+        && (!('email' in request.resource.data)
+          || (request.resource.data.email is string
+            && request.resource.data.email == request.auth.token.email));
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
