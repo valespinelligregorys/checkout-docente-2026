@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f7f6ef">
+  <title>Seguimiento · Check-out docente 2026</title>
+  <link rel="stylesheet" href="admin.css">
+  <script defer src="cloud-config.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <main class="admin-shell">
+    <header class="admin-header">
+      <div>
+        <p class="eyebrow">St. Gregory’s Kindergarten · 2026</p>
+        <h1>Seguimiento del <em>Check-out</em></h1>
+        <p class="intro">Un registro privado para consultar el avance de los recorridos docentes.</p>
+      </div>
+      <a class="back-link" href="./">Volver al Check-out ↗</a>
+    </header>
+
+    <section id="authPanel" class="panel auth-panel">
+      <div class="auth-mark">✳</div>
+      <div>
+        <h2>Acceso de administración</h2>
+        <p>Ingresá con la cuenta autorizada para consultar los borradores privados.</p>
+        <button id="loginButton" class="button" type="button">Continuar con Google</button>
+        <p id="authMessage" class="message" role="status">Acceso restringido a la cuenta administradora.</p>
+      </div>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="toolbar">
+        <div>
+          <p class="signed-in">Sesión iniciada como <strong id="adminEmail"></strong></p>
+          <p id="lastRefresh" class="muted small">Todavía no se consultaron los registros.</p>
+        </div>
+        <div class="toolbar-actions">
+          <button id="refreshButton" class="button secondary" type="button">Actualizar registros</button>
+          <button id="exportButton" class="button secondary" type="button" disabled>Exportar CSV</button>
+          <button id="logoutButton" class="button quiet" type="button">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <section class="stats" aria-label="Resumen de participación">
+        <article class="stat"><span>Registros guardados</span><strong id="statTotal">0</strong><small>Documentos en Firebase</small></article>
+        <article class="stat complete"><span>Completaron</span><strong id="statComplete">0</strong><small>8 de 8 elecciones</small></article>
+        <article class="stat progress"><span>En curso</span><strong id="statProgress">0</strong><small>Entre 1 y 7 elecciones</small></article>
+        <article class="stat pending"><span>Sin elecciones</span><strong id="statEmpty">0</strong><small>Hay borrador, pero 0 de 8</small></article>
+        <article class="stat roster"><span>Sin registro</span><strong id="statMissing">—</strong><small id="statMissingNote">Cargá la nómina para identificarlo</small></article>
+      </section>
+
+      <section class="panel roster-panel">
+        <div>
+          <p class="eyebrow">Cruce con el equipo</p>
+          <h2>¿Quiénes todavía no tienen registro?</h2>
+          <p class="muted">Cargá una nómina CSV con las columnas <code>nombre,email,sala</code>. El panel la compara con los borradores guardados. Si un registro antiguo no tiene correo, intentará identificarlo por nombre y sala.</p>
+        </div>
+        <label class="file-button">Cargar nómina CSV<input id="rosterFile" type="file" accept=".csv,text/csv"></label>
+        <p id="rosterMessage" class="message" role="status">Sin nómina cargada: podemos ver quién guardó un borrador, pero no saber quién nunca comenzó.</p>
+      </section>
+
+      <section class="panel records-panel">
+        <div class="records-heading">
+          <div>
+            <p class="eyebrow">Detalle de participación</p>
+            <h2>Recorridos docentes</h2>
+          </div>
+          <div class="filters">
+            <label class="sr-only" for="searchInput">Buscar docente</label>
+            <input id="searchInput" type="search" placeholder="Buscar nombre, correo o sala">
+            <label class="sr-only" for="statusFilter">Filtrar por estado</label>
+            <select id="statusFilter">
+              <option value="todos">Todos los estados</option>
+              <option value="completo">Completaron</option>
+              <option value="en-curso">En curso</option>
+              <option value="sin-elecciones">Sin elecciones</option>
+              <option value="sin-registro">Sin registro</option>
+              <option value="revisar">Revisar coincidencia</option>
+            </select>
+          </div>
+        </div>
+        <p id="recordsMessage" class="message" role="status">Esperando la consulta de Firebase.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Docente</th><th>Correo</th><th>Sala / rol</th><th>Estado</th><th>Elecciones</th><th>Última actualización</th><th></th></tr></thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+        <p class="footnote">La finalización se calcula exclusivamente sobre las 8 elecciones. Las reflexiones escritas son opcionales y no afectan el estado.</p>
+      </section>
+      <footer class="admin-footer">Panel privado de seguimiento · Los datos personales y las bitácoras no se publican en el jardín colectivo.</footer>
+    </section>
+  </main>
+</body>
+</html>
