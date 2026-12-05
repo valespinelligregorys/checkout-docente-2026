@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'valespinelli@gregorys.com.ar'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Las docentes conservan lectura y escritura únicamente sobre su propio borrador.
+    // La cuenta administradora puede leer todos los borradores para el seguimiento.
+    match /borradores_docentes_2026/{uid} {
+      allow get, list: if request.auth != null
+        && (request.auth.uid == uid || isAdmin());
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['draft', 'updatedAt'])
+        && request.resource.data.draft is map
+        && request.resource.data.updatedAt is string;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // El jardín colectivo sigue separado: no se publican nombres ni bitácoras.
+    match /jardin_publico_2026/{uid} {
+      allow get, list: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['profile','priority','phrase','updatedAt'])
+        && request.resource.data.profile in ['exploradora','tejedora','arquitecta','observadora']
+        && request.resource.data.priority in ['exploradora','tejedora','arquitecta','observadora']
+        && request.resource.data.phrase is string
+        && request.resource.data.phrase.size() <= 160
+        && request.resource.data.updatedAt is string;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
