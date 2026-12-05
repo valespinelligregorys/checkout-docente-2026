@@ -140,7 +140,7 @@
     busy = true;
     try {
       const now = new Date().toISOString();
-      await ref().set({draft:d,updatedAt:now});
+      await ref().set({draft:d,updatedAt:now,email:user.email || ''});
       cloudDraft = d; cloudKnown = true; mode = 'ready';
       status = `Guardado en línea confirmado: ${count(d)} de 8 elecciones.`;
     } catch (e) { status = `No se pudo guardar en Google (${e.code || e.message}). Las respuestas locales siguen disponibles.`; }
