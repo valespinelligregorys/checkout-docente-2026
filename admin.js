@@ -450,7 +450,9 @@ function makeAdminPDFBlob(draft){
         '<td>'+esc(r.email||'—')+'</td><td>'+esc(r.room||'—')+'</td>'+
         '<td><span class="status '+esc(state)+'">'+esc(statusLabel(state))+'</span></td>'+
         '<td>'+n+'/8</td><td>'+esc(dateLabel(r.updatedAt))+'</td>'+
-        '<td><button class="detail-button" type="button" aria-expanded="false">Ver detalle</button></td>';
+        '<td class="row-actions"><button class="detail-button" type="button" aria-expanded="false">Ver detalle</button>'+
+          (state==='completo'?'<button class="button secondary pdf-download-row" type="button">Descargar bitácora PDF ↓</button>':'')+
+          '<span class="pdf-row-status" role="status"></span></td>';
       const detail=document.createElement('tr'); detail.className='detail-row'; detail.hidden=true;
       const cell=document.createElement('td'); cell.colSpan=7;
       if(!d.choices) {
@@ -465,18 +467,14 @@ function makeAdminPDFBlob(draft){
             '<p class="muted"><strong>Disparador de reflexión:</strong> '+esc(q.reflection)+'</p>'+
             '<p><strong>Reflexión:</strong> '+(reflection?esc(reflection):'<span class="muted">Sin respuesta escrita (opcional)</span>')+'</p></article>';
         }).join('');
-        const pdfAction = state === 'completo'
-          ? '<button class="button secondary pdf-download" type="button">Descargar bitácora PDF ↓</button>'
-          : '<span class="pdf-unavailable">PDF disponible al completar las 8 elecciones.</span>';
-        cell.innerHTML='<div class="detail-head"><strong>Detalle de la bitácora</strong><div class="detail-actions"><span>'+n+'/8 elecciones</span>'+pdfAction+'</div></div>'+
-          '<p class="pdf-status" role="status"></p>'+
+        cell.innerHTML='<div class="detail-head"><strong>Detalle de la bitácora</strong><span>'+n+'/8 elecciones</span></div>'+
           '<p class="missing">'+(missing.length?'Preguntas sin responder: '+missing.join(', '):'Las ocho elecciones están respondidas.')+'</p>'+
           '<div class="answers">'+answers+'</div>';
       }
-      const pdfButton = cell.querySelector('.pdf-download');
-      if (pdfButton) pdfButton.addEventListener('click', () => downloadRecordPDF(r, pdfButton, cell.querySelector('.pdf-status')));
+      const pdfButton = tr.querySelector('.pdf-download-row');
+      if (pdfButton) pdfButton.addEventListener('click', () => downloadRecordPDF(r, pdfButton, tr.querySelector('.pdf-row-status')));
       detail.appendChild(cell);
-      tr.querySelector('button').addEventListener('click',e=>{
+      tr.querySelector('.detail-button').addEventListener('click',e=>{
         detail.hidden=!detail.hidden;
         e.currentTarget.textContent=detail.hidden?'Ver detalle':'Ocultar detalle';
         e.currentTarget.setAttribute('aria-expanded',String(!detail.hidden));
